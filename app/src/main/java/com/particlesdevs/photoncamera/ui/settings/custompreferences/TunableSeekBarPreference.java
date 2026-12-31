@@ -150,13 +150,15 @@ public class TunableSeekBarPreference extends Preference {
         container.setPadding(horizontalPadding, 0, horizontalPadding, 0);
         container.addView(inputLayout);
 
+        String own = DefaultSettings.get(context, getKey());
+        float shownDefault = own != null ? Float.parseFloat(own) : mDefaultValue;
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
                 .setTitle(getTitle())
                 .setMessage("Enter precise value (" +
                     String.format(Locale.ROOT, isFloat ? "%.10f" : "%.0f", mMin).replaceAll("0+$", "").replaceAll("\\.$", "") + " - " +
                     String.format(Locale.ROOT, isFloat ? "%.10f" : "%.0f", mMax).replaceAll("0+$", "").replaceAll("\\.$", "") +
                     ")\nDefault: " +
-                    String.format(Locale.ROOT, isFloat ? "%.10f" : "%.0f", mDefaultValue).replaceAll("0+$", "").replaceAll("\\.$", ""))
+                    String.format(Locale.ROOT, isFloat ? "%.10f" : "%.0f", shownDefault).replaceAll("0+$", "").replaceAll("\\.$", ""))
                 .setView(container)
                 .setPositiveButton("Set", (d, which) -> {
                     try {
