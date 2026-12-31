@@ -887,7 +887,7 @@ public class SettingsActivity extends BaseActivity implements PreferenceFragment
             Preference github = findPreference(PreferenceKeys.Key.KEY_CONTRIBUTORS.mValue);
             if (github != null)
                 github.setOnPreferenceClickListener(preference -> {
-                    Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/eszdman/PhotonCamera"));
+                    Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/realKarthikNair/PhotonCamera-Opinionated-OnePlus-12"));
                     startActivity(browserIntent);
                     return true;
                 });
