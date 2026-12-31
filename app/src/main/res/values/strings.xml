@@ -305,7 +305,7 @@
     <string name="video_color_range">Color range</string>
     <string name="video_color_range_default" translatable="false">limited</string>
     <string name="video_sdr60_range_fix">Fix hazy 60 fps SDR video</string>
-    <string name="video_sdr60_range_fix_summary">For phones where 60 fps SDR video from the back cameras looks washed out but 30 fps looks fine. Corrects the colors in the viewfinder and the saved video. Skips the front camera.</string>
+    <string name="video_sdr60_range_fix_summary">Only for the OnePlus 12, where 60 fps SDR video from the back cameras looks washed out. Corrects the colors in the viewfinder and the saved video. Skips the front camera and HDR recordings.</string>
     <string name="video_denoising">Denoising</string>
     <string name="video_processing_quick">Quick</string>
     <string name="video_processing_best">Best</string>
@@ -330,6 +330,7 @@
     <string name="video_hdr_unsupported">No 10-bit HEVC (Main10) encoder on this device — HDR video unavailable.</string>
     <string name="video_hdr_recording_locked">Stop recording to change HDR video</string>
     <string name="video_lens_recording_locked">Stop recording to switch lens</string>
+    <string name="video_fps_recording_locked">Stop recording to change the frame rate</string>
     <string name="video_tunable_keys_sdr" translatable="false">SDR video tunable keys</string>
     <string name="video_tunable_summary_sdr" translatable="false">Custom vendor tags applied for SDR video only, on every sensor</string>
     <string name="video_tunable_add_summary_sdr" translatable="false">Add a custom vendor tag applied for SDR video only (type, name, value)</string>

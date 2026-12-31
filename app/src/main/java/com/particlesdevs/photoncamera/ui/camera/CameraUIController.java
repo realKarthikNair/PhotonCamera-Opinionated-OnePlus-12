@@ -123,6 +123,7 @@ final class CameraUIController implements CameraUIEventsListener,
             case R.id.fps_toggle_button:
                 // The top-bar button only exists in video mode and edits the
                 // video/RAW-video rate.
+                if (isFrameRateLocked()) break;
                 PreferenceKeys.setCurrentLensVideoFpsMode(
                         (PreferenceKeys.getCurrentLensVideoFpsMode() + 1) % 4);
                 if (haptics != null) haptics.modeChange();
@@ -266,6 +267,16 @@ final class CameraUIController implements CameraUIEventsListener,
         cameraFragment.captureController.restartCamera();
     }
 
+    /** The frame rate is fixed for the active clip, like HDR. */
+    private boolean isFrameRateLocked() {
+        if (cameraFragment.captureController == null || !cameraFragment.captureController.mIsRecordingVideo) {
+            return false;
+        }
+        cameraFragment.showSnackBar(cameraFragment.getString(R.string.video_fps_recording_locked));
+        cameraFragment.updateSettingsBar();
+        return true;
+    }
+
     private String onOff(boolean value) {
         return cameraFragment.getString(value ? R.string.on : R.string.off);
     }
@@ -344,6 +355,7 @@ final class CameraUIController implements CameraUIEventsListener,
                         // The entry is shared by the pulldowns of every mode,
                         // so store into the setting of the mode's group (video
                         // + RAW video vs photo + motion).
+                        if (isFrameRateLocked()) break;
                         CameraMode fpsMode = PhotonCamera.getSettings().selectedMode;
                         PreferenceKeys.setFpsModeForMode(fpsMode, (Integer) value);
                         cameraFragment.captureController.applyFpsRange();

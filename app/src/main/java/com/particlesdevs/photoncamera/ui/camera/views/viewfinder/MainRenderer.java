@@ -1192,7 +1192,10 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
     private int uQuadFix;
 
     // Video preview frames are BT.709 limited range but labelled BT.601 full range.
-    private volatile boolean mBt709Fix;
+    private boolean mBt709Fix;
+    private volatile boolean mPendingBt709Fix;
+    /** The value that belongs to the newest delivered frame. */
+    private volatile boolean mFrameBt709Fix;
     private int uSharpBt709;
     private int uOesBt709;
     private int uAnalysisBt709;
@@ -1799,6 +1802,7 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
     }
 
     public synchronized void onFrameAvailable(SurfaceTexture st) {
+        mFrameBt709Fix = mPendingBt709Fix;
         if (mSettleTracking) {
             if (!mSettleCounter.onFrame()) {
                 // Freeze: consume the frame on the GL thread (releasing its
@@ -1915,9 +1919,9 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
         }
     }
 
-    /** Decodes the camera frames as BT.709 limited range whatever their label says. */
+    /** Decodes the camera frames as BT.709 limited range from the next frame on, whatever their label says. */
     public void setBt709Fix(boolean enabled) {
-        mBt709Fix = enabled;
+        mPendingBt709Fix = enabled;
     }
 
     /** Configures the zero-copy RAW viewfinder. binFactor 1 = native Bayer, 2 = quad. */
@@ -3338,6 +3342,7 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
             mMirrorPreview = mPendingMirror;
             mMirrorPending = false;
         }
+        mBt709Fix = mFrameBt709Fix;
     }
 
     public void setTransform(@NonNull android.graphics.Matrix matrix) {

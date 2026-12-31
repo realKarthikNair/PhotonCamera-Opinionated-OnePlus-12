@@ -71,13 +71,40 @@ public class Mp4ColorRangeTest {
     }
 
     @Test
+    public void sdrRelabelledForEveryColorLabel() throws Exception {
+        for (int primaries : new int[]{1, 5, 6}) {
+            for (int transfer : new int[]{1, 6}) {
+                for (int matrix : new int[]{1, 5, 6}) {
+                    int colors = primaries << 16 | transfer << 8 | matrix;
+                    assertSdrRelabelled("hvc1", IsoBmff.buildBox("hvcC", buildHvcC(withColors(HEVC_SPS_FULL, 0x050605, colors))),
+                            IsoBmff.buildBox("hvcC", buildHvcC(hex(HEVC_SPS_BT709))));
+                    assertSdrRelabelled("avc1", IsoBmff.buildBox("avcC", buildAvcC(withColors(AVC_SPS_FULL, 0x050605, colors))),
+                            IsoBmff.buildBox("avcC", buildAvcC(hex(AVC_SPS_BT709))));
+                }
+            }
+        }
+    }
+
+    /** Replaces the one place in the SPS that holds these three color bytes. */
+    private static byte[] withColors(String sps, int from, int to) {
+        String bits = new java.math.BigInteger(sps, 16).toString(2);
+        String old = String.format("%24s", Integer.toBinaryString(from)).replace(' ', '0');
+        assertTrue(bits.indexOf(old) >= 0 && bits.indexOf(old) == bits.lastIndexOf(old));
+        String now = String.format("%24s", Integer.toBinaryString(to)).replace(' ', '0');
+        return new java.math.BigInteger(bits.replace(old, now), 2).toByteArray();
+    }
+
+    @Test
     public void sdrFixLeavesLimitedAndHdrFilesAlone() throws Exception {
         byte[] limited = buildMp4("hvc1", Arrays.asList(
-                IsoBmff.buildBox("hvcC", buildHvcC(hex(HEVC_SPS_BT709)))));
+                IsoBmff.buildBox("hvcC", buildHvcC(hex(HEVC_SPS_BT709))),
+                IsoBmff.buildBox("colr", colrPayload(1, 1, 1, 0x00))));
         for (byte[] original : Arrays.asList(limited, buildMp4(true, false, true))) {
             File file = writeTemp(original);
             try {
-                assertFalse(Mp4ColorRange.applySdrBt709Limited(file).modified);
+                Mp4ColorRange.Result result = Mp4ColorRange.applySdrBt709Limited(file);
+                assertFalse(result.modified);
+                assertFalse(result.colrPatched);
                 assertArrayEquals(original, Files.readAllBytes(file.toPath()));
             } finally {
                 file.delete();
