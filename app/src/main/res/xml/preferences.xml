@@ -213,6 +213,13 @@
                     android:entries="@array/video_color_range_entries"
                     android:entryValues="@array/video_color_range_entryvalues"
                     android:defaultValue="@string/video_color_range_default"/>
+            <com.particlesdevs.photoncamera.ui.settings.custompreferences.ManagedSwitchPreference
+                    android:key="@string/pref_video_sdr60_range_fix_key"
+                    android:defaultValue="false"
+                    android:layout="@layout/preference_with_margin"
+                    android:title="@string/video_sdr60_range_fix"
+                    android:summary="@string/video_sdr60_range_fix_summary"
+                    android:icon="@drawable/ic_gradient_black_24dp"/>
             <ListPreference
                     android:layout="@layout/preference_with_margin"
                     android:key="@string/pref_video_denoising_key"

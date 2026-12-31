@@ -721,6 +721,7 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
         GLES20.glUniform1i(enablePeak, getPeakEnabled());
         GLES20.glUniform1i(mirror, mMirrorPreview ? 1 : 0);
         GLES20.glUniform1f(uQuadFixEnabled, mQuadFixEnabled ? 1f : 0f);
+        GLES20.glUniform1f(uSharpBt709, mBt709Fix ? 1f : 0f);
         if (uSharpHdrSurface >= 0) GLES20.glUniform1f(uSharpHdrSurface, mHdrSurfaceActive ? 1f : 0f);
         if (uSharpPqScale >= 0) GLES20.glUniform1f(uSharpPqScale, mPqScale);
         if (mQuadFixEnabled && uQuadFix >= 0) {
@@ -1073,6 +1074,7 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
         GLES20.glUniform1f(uOesCos, mTexRotateMatrix[0]);
         GLES20.glUniform1f(uOesSin, mTexRotateMatrix[1]);
         GLES20.glUniform1i(uOesMirror, mMirrorPreview ? 1 : 0);
+        GLES20.glUniform1f(uOesBt709, mBt709Fix ? 1f : 0f);
         bindQuadAttributes(mBlurOesProgram);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, hTex[0]);
@@ -1188,6 +1190,12 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
     private volatile float[] mQuadFixMatrix = new float[]{1, 0, 0, 0, 1, 0, 0, 0, 1};
     private int uQuadFixEnabled;
     private int uQuadFix;
+
+    // Video preview frames are BT.709 limited range but labelled BT.601 full range.
+    private volatile boolean mBt709Fix;
+    private int uSharpBt709;
+    private int uOesBt709;
+    private int uAnalysisBt709;
 
     // Meitu-style RAW viewfinder: zero-copy AHardwareBuffer -> EGLImage texture,
     // GPU unpack + 2x2 quad reduction + Bayer demosaic at display resolution.
@@ -1424,6 +1432,7 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
                 uSnapshotSampler = GLES20.glGetUniformLocation(mSharpProgram, "sSnapshot");
                 uQuadFixEnabled = GLES20.glGetUniformLocation(mSharpProgram, "uQuadFixEnabled");
                 uQuadFix = GLES20.glGetUniformLocation(mSharpProgram, "uQuadFix");
+                uSharpBt709 = GLES20.glGetUniformLocation(mSharpProgram, "uBt709Limited");
                 uSharpHdrSurface = GLES20.glGetUniformLocation(mSharpProgram, "uHdrSurface");
                 uSharpPqScale = GLES20.glGetUniformLocation(mSharpProgram, "uPqScale");
                 // The snapshot sampler must live on its own texture unit: two
@@ -1454,6 +1463,7 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
                     uOesCos = GLES20.glGetUniformLocation(mBlurOesProgram, "uCos");
                     uOesSin = GLES20.glGetUniformLocation(mBlurOesProgram, "uSin");
                     uOesMirror = GLES20.glGetUniformLocation(mBlurOesProgram, "mirror");
+                    uOesBt709 = GLES20.glGetUniformLocation(mBlurOesProgram, "uBt709Limited");
                 }
             }
             if (mBlur2dProgram == 0) {
@@ -1513,6 +1523,7 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
                 uAnalysisTexRotateMatrix =
                         GLES20.glGetUniformLocation(mAnalysisProgram, "uTexRotateMatrix");
                 uAnalysisMirror = GLES20.glGetUniformLocation(mAnalysisProgram, "mirror");
+                uAnalysisBt709 = GLES20.glGetUniformLocation(mAnalysisProgram, "uBt709Limited");
             }
         }
     }
@@ -1660,6 +1671,7 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
             GLES20.glUseProgram(mAnalysisProgram);
             GLES20.glUniformMatrix4fv(uAnalysisTexRotateMatrix, 1, false, mTexRotateMatrix, 0);
             GLES20.glUniform1i(uAnalysisMirror, mMirrorPreview ? 1 : 0);
+            GLES20.glUniform1f(uAnalysisBt709, mBt709Fix ? 1f : 0f);
             bindQuadAttributes(mAnalysisProgram);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, hTex[0]);
@@ -1711,6 +1723,7 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
             GLES20.glUseProgram(mAnalysisProgram);
             GLES20.glUniformMatrix4fv(uAnalysisTexRotateMatrix, 1, false, mTexRotateMatrix, 0);
             GLES20.glUniform1i(uAnalysisMirror, mMirrorPreview ? 1 : 0);
+            GLES20.glUniform1f(uAnalysisBt709, mBt709Fix ? 1f : 0f);
             bindQuadAttributes(mAnalysisProgram);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, hTex[0]);
@@ -1900,6 +1913,11 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
         if (columnMajorMatrix != null && columnMajorMatrix.length >= 9) {
             mQuadFixMatrix = columnMajorMatrix.clone();
         }
+    }
+
+    /** Decodes the camera frames as BT.709 limited range whatever their label says. */
+    public void setBt709Fix(boolean enabled) {
+        mBt709Fix = enabled;
     }
 
     /** Configures the zero-copy RAW viewfinder. binFactor 1 = native Bayer, 2 = quad. */

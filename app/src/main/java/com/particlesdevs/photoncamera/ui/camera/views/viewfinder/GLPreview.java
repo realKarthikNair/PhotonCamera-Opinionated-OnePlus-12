@@ -612,6 +612,14 @@ public class GLPreview extends GLSurfaceView {
         }
     }
 
+    /** Decodes the camera frames as BT.709 limited range whatever their label says. */
+    public void setBt709Fix(boolean enabled) {
+        if (mRenderer != null) {
+            queueEvent(() -> mRenderer.setBt709Fix(enabled));
+            requestRender();
+        }
+    }
+
     /** Enables the HAL quad color correction in the viewfinder sharp pass. */
     public void setQuadColorFix(boolean enabled, float[] columnMajorMatrix) {
         if (mRenderer != null) {

@@ -24,6 +24,15 @@ uniform mat3 uQuadFix;
 uniform float uHdrSurface;
 uniform float uPqScale;
 out vec4 Output;
+// 1 when the camera labelled BT.709 limited-range frames as BT.601 full range.
+uniform float uBt709Limited;
+vec3 decodeBt709(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    float cb = (c.b - y) / 1.772 * (255.0 / 224.0);
+    float cr = (c.r - y) / 1.402 * (255.0 / 224.0);
+    y = (y - 16.0 / 255.0) * (255.0 / 219.0);
+    return clamp(vec3(y + 1.5748 * cr, y - 0.1873 * cb - 0.4681 * cr, y + 1.8556 * cb), 0.0, 1.0);
+}
 
 float srgbToLinear1(float x) {
     return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);
@@ -55,6 +64,8 @@ void main() {
     if(mirror)
         uv.y = 1.0 - uv.y;
     vec4 color = texture(sTexture, uv);
+    if (uBt709Limited > 0.5)
+        color.rgb = decodeBt709(color.rgb);
     if (uQuadFixEnabled > 0.5) {
         // HAL quad error is multiplicative in linear space; correct there.
         vec3 lin = pow(max(color.rgb, vec3(0.0)), vec3(2.2));
@@ -91,6 +102,8 @@ void main() {
         }
     }
     avg /= 9.0;
+    if (uBt709Limited > 0.5)
+        avg.rgb = decodeBt709(avg.rgb);
     float diff = dot(abs(color - avg), vec4(0.299, 0.587, 0.114, 0.0));
     float denoiseK = 0.05;
     // denoise

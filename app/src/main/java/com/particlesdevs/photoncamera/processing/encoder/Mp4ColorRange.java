@@ -67,12 +67,25 @@ public final class Mp4ColorRange {
 
     private static final class State {
         final boolean pq;
+        final boolean sdrBt709;
         boolean vuiPatched;
         boolean colrPatched;
         boolean colrInserted;
 
-        State(boolean pq) {
+        State(boolean pq, boolean sdrBt709) {
             this.pq = pq;
+            this.sdrBt709 = sdrBt709;
+        }
+
+        boolean matchesColor(int primaries, int transfer, int matrix) {
+            if (sdrBt709) {
+                // BT.709, BT.601-625 or BT.601-525
+                return (primaries == 1 || primaries == 5 || primaries == 6)
+                        && (transfer == 1 || transfer == 6)
+                        && (matrix == 1 || matrix == 5 || matrix == 6);
+            }
+            return primaries == PRIMARIES_BT2020 && matrix == MATRIX_BT2020
+                    && transfer == (pq ? TRANSFER_PQ : TRANSFER_HLG);
         }
     }
 
@@ -85,7 +98,15 @@ public final class Mp4ColorRange {
      * with the given HDR transfer. Returns what was (not) changed.
      */
     public static Result applyFullRange(File file, boolean pq) {
-        State state = new State(pq);
+        return apply(file, new State(pq, false));
+    }
+
+    /** Relabels a full-range SDR recording as BT.709 limited range, the picture data stays as it is. */
+    public static Result applySdrBt709Limited(File file) {
+        return apply(file, new State(false, true));
+    }
+
+    private static Result apply(File file, State state) {
         if (file == null || !file.isFile() || file.length() < 16) {
             return new Result(false, false, false, false, "no file");
         }
@@ -261,16 +282,19 @@ public final class Mp4ColorRange {
                     continue;
                 }
             }
+            if (state.sdrBt709 && "avcC".equals(child.type)) {
+                changed |= flipAvcRange(child.payload, state) != null;
+            }
             if ("colr".equals(child.type)) {
                 hasColr = true;
                 out.add(buildColrBox(state));
                 state.colrPatched = true;
-                changed = true;
+                changed |= !state.sdrBt709; // only together with the stream itself
                 continue;
             }
             out.add(IsoBmff.buildBox(child.type, child.payload));
         }
-        if (!hasColr) {
+        if (!hasColr && !state.sdrBt709) {
             byte[] colr = buildColrBox(state);
             if (hvcCIndex >= 0 && hvcCIndex + 1 <= out.size()) {
                 out.add(hvcCIndex + 1, colr);
@@ -283,24 +307,24 @@ public final class Mp4ColorRange {
         return changed ? concat(out) : null;
     }
 
-    /** {@code colr}/{@code nclx}: BT.2020 + HLG/PQ + BT.2020 matrix, full range. */
+    /** {@code colr}/{@code nclx}: BT.2020 + HLG/PQ + BT.2020 matrix full range, or BT.709 limited. */
     private static byte[] buildColrBox(State state) {
         ByteBuffer bb = ByteBuffer.allocate(11).order(ByteOrder.BIG_ENDIAN);
         bb.put((byte) 'n');
         bb.put((byte) 'c');
         bb.put((byte) 'l');
         bb.put((byte) 'x');
-        bb.putShort((short) PRIMARIES_BT2020);
-        bb.putShort((short) (state.pq ? TRANSFER_PQ : TRANSFER_HLG));
-        bb.putShort((short) MATRIX_BT2020);
-        bb.put((byte) 0x80);
+        bb.putShort((short) (state.sdrBt709 ? 1 : PRIMARIES_BT2020));
+        bb.putShort((short) (state.sdrBt709 ? 1 : state.pq ? TRANSFER_PQ : TRANSFER_HLG));
+        bb.putShort((short) (state.sdrBt709 ? 1 : MATRIX_BT2020));
+        bb.put((byte) (state.sdrBt709 ? 0 : 0x80));
         return IsoBmff.buildBox("colr", bb.array());
     }
 
     /**
-     * Sets the SPS VUI {@code video_full_range_flag} in an {@code hvcC}
+     * Corrects the SPS VUI {@code video_full_range_flag} in an {@code hvcC}
      * payload. Returns the same array on success, null when nothing changed
-     * (no SPS, no VUI color signature, ambiguous match or already full).
+     * (no SPS, no VUI color signature, ambiguous match or already right).
      */
     private static byte[] flipVuiFullRange(byte[] hvcC, State state) {
         try {
@@ -315,19 +339,8 @@ public final class Mp4ColorRange {
                     int nalLen = ((hvcC[off] & 0xFF) << 8) | (hvcC[off + 1] & 0xFF);
                     off += 2;
                     if (nalLen < 3 || off + nalLen > hvcC.length) return null;
-                    if (nalType == 33) {
-                        Rbsp rbsp = deescape(hvcC, off + 2, nalLen - 2);
-                        Integer rangeBit = findRangeBit(rbsp, state.pq);
-                        if (rangeBit != null) {
-                            int bitInRbspByte = 7 - (rangeBit & 7);
-                            int rawByte = rbsp.rawIndex[rangeBit >> 3];
-                            if ((hvcC[rawByte] & (1 << bitInRbspByte)) != 0) {
-                                return null;
-                            }
-                            hvcC[rawByte] |= (byte) (1 << bitInRbspByte);
-                            state.vuiPatched = true;
-                            return hvcC;
-                        }
+                    if (nalType == 33 && flipSpsRange(hvcC, off + 2, nalLen - 2, state)) {
+                        return hvcC;
                     }
                     off += nalLen;
                 }
@@ -366,43 +379,74 @@ public final class Mp4ColorRange {
         return new Rbsp(Arrays.copyOf(out, n), Arrays.copyOf(map, n));
     }
 
+    /** Same as {@link #flipVuiFullRange}, for the SPS list of an H.264 {@code avcC}. */
+    private static byte[] flipAvcRange(byte[] avcC, State state) {
+        try {
+            int numSps = avcC[5] & 0x1F;
+            int off = 6;
+            for (int n = 0; n < numSps && off + 2 <= avcC.length; n++) {
+                int nalLen = ((avcC[off] & 0xFF) << 8) | (avcC[off + 1] & 0xFF);
+                off += 2;
+                if (nalLen < 2 || off + nalLen > avcC.length) return null;
+                if (flipSpsRange(avcC, off + 1, nalLen - 1, state)) return avcC;
+                off += nalLen;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return null;
+    }
+
+    /** Corrects the range bit of one SPS in place, false when there is nothing to change. */
+    private static boolean flipSpsRange(byte[] box, int offset, int length, State state) {
+        Rbsp rbsp = deescape(box, offset, length);
+        Integer rangeBit = findRangeBit(rbsp, state);
+        if (rangeBit == null) return false;
+        int mask = 1 << (7 - (rangeBit & 7));
+        int rawByte = rbsp.rawIndex[rangeBit >> 3];
+        boolean isFull = (box[rawByte] & mask) != 0;
+        if (isFull != state.sdrBt709) return false;
+        int flipped = (box[rawByte] & 0xFF) ^ mask;
+        if (flipped <= 3) return false; // could need an emulation-prevention byte
+        box[rawByte] = (byte) flipped;
+        if (state.sdrBt709) {
+            // primaries, transfer and matrix come right after: 1 is BT.709 for all three
+            for (int i = 0; i < 24; i++) {
+                int bit = rangeBit + 2 + i;
+                int one = 1 << (7 - (bit & 7));
+                int raw = rbsp.rawIndex[bit >> 3];
+                box[raw] = (byte) (i % 8 == 7 ? box[raw] | one : box[raw] & ~one);
+            }
+        }
+        state.vuiPatched = true;
+        return true;
+    }
+
     /**
      * Locates {@code video_full_range_flag} in the SPS RBSP by finding its
      * unique VUI color signature:
-     * {@code colour_description_present(1) + primaries(9) + transfer + matrix(9)}.
+     * {@code colour_description_present(1) + primaries + transfer + matrix}.
      * The flag is the bit immediately before that signature.
      */
-    private static Integer findRangeBit(Rbsp rbsp, boolean pq) {
-        int[] signature = new int[25];
-        int k = 0;
-        signature[k++] = 1;
-        k = appendByte(signature, k, PRIMARIES_BT2020);
-        k = appendByte(signature, k, pq ? TRANSFER_PQ : TRANSFER_HLG);
-        appendByte(signature, k, MATRIX_BT2020);
+    private static Integer findRangeBit(Rbsp rbsp, State state) {
         int totalBits = rbsp.data.length * 8;
         Integer match = null;
-        for (int i = 0; i + signature.length <= totalBits; i++) {
-            boolean ok = true;
-            for (int j = 0; j < signature.length; j++) {
-                if (bitAt(rbsp.data, i + j) != signature[j]) {
-                    ok = false;
-                    break;
-                }
-            }
-            if (ok) {
+        for (int i = 1; i + 25 <= totalBits; i++) {
+            if (bitAt(rbsp.data, i) == 1 && state.matchesColor(byteAt(rbsp.data, i + 1),
+                    byteAt(rbsp.data, i + 9), byteAt(rbsp.data, i + 17))) {
                 if (match != null) return null; // ambiguous, leave the file alone
                 match = i;
             }
         }
-        if (match == null || match < 1) return null;
-        return match - 1;
+        return match == null ? null : match - 1;
     }
 
-    private static int appendByte(int[] bits, int offset, int value) {
-        for (int i = 7; i >= 0; i--) {
-            bits[offset++] = (value >> i) & 1;
+    private static int byteAt(byte[] data, int bit) {
+        int value = 0;
+        for (int i = 0; i < 8; i++) {
+            value = (value << 1) | bitAt(data, bit + i);
         }
-        return offset;
+        return value;
     }
 
     private static int bitAt(byte[] data, int bit) {

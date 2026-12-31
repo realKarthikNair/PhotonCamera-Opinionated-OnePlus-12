@@ -88,6 +88,7 @@ public class PreferenceKeys {
         COMMON_KEYS.add(Key.KEY_VIDEO_HDR.mValue);
         COMMON_KEYS.add(Key.KEY_VIDEO_HDR_TRANSFER.mValue);
         COMMON_KEYS.add(Key.KEY_VIDEO_COLOR_RANGE.mValue);
+        COMMON_KEYS.add(Key.KEY_VIDEO_SDR60_RANGE_FIX.mValue);
         COMMON_KEYS.add(Key.KEY_VIDEO_DENOISING.mValue);
         COMMON_KEYS.add(Key.KEY_VIDEO_SHARPNESS.mValue);
         COMMON_KEYS.add(Key.KEY_VIDEO_OIS.mValue);
@@ -192,6 +193,7 @@ public class PreferenceKeys {
         settingsManager.setInitial(SCOPE_GLOBAL, Key.KEY_VIDEO_HDR, false);
         settingsManager.setInitial(SCOPE_GLOBAL, Key.KEY_VIDEO_HDR_TRANSFER, resources.getString(R.string.video_hdr_transfer_default));
         settingsManager.setInitial(SCOPE_GLOBAL, Key.KEY_VIDEO_COLOR_RANGE, resources.getString(R.string.video_color_range_default));
+        settingsManager.setInitial(SCOPE_GLOBAL, Key.KEY_VIDEO_SDR60_RANGE_FIX, false);
         settingsManager.setInitial(SCOPE_GLOBAL, Key.KEY_VIDEO_DENOISING, resources.getString(R.string.video_processing_default));
         settingsManager.setInitial(SCOPE_GLOBAL, Key.KEY_VIDEO_SHARPNESS, resources.getString(R.string.video_processing_default));
         // Migrate the legacy video OIS boolean ("1"/"0") to the new mode
@@ -1117,6 +1119,11 @@ public class PreferenceKeys {
         preferenceKeys.settingsManager.set(SCOPE_GLOBAL, Key.KEY_VIDEO_COLOR_RANGE, value);
     }
 
+    /** True when 60 fps SDR video should be treated as BT.709 limited range. */
+    public static boolean isVideoSdr60RangeFix() {
+        return preferenceKeys.settingsManager.getBoolean(SCOPE_GLOBAL, Key.KEY_VIDEO_SDR60_RANGE_FIX);
+    }
+
     public static String getVideoDenoisingMode() {
         return preferenceKeys.settingsManager.getString(SCOPE_GLOBAL, Key.KEY_VIDEO_DENOISING, "auto");
     }
@@ -1328,6 +1335,7 @@ public class PreferenceKeys {
         KEY_VIDEO_HDR(R.string.pref_video_hdr_key),
         KEY_VIDEO_HDR_TRANSFER(R.string.pref_video_hdr_transfer_key),
         KEY_VIDEO_COLOR_RANGE(R.string.pref_video_color_range_key),
+        KEY_VIDEO_SDR60_RANGE_FIX(R.string.pref_video_sdr60_range_fix_key),
         KEY_VIDEO_DENOISING(R.string.pref_video_denoising_key),
         KEY_VIDEO_SHARPNESS(R.string.pref_video_sharpness_key),
         KEY_VIDEO_OIS(R.string.pref_video_ois_key),

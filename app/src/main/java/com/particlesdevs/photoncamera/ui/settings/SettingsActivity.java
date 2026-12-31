@@ -646,6 +646,10 @@ public class SettingsActivity extends BaseActivity implements PreferenceFragment
                 if (colorRangePref != null) {
                     colorRangePref.setVisible(hdrOn);
                 }
+                Preference rangeFixPref = findPreference(mContext.getString(R.string.pref_video_sdr60_range_fix_key));
+                if (rangeFixPref != null) {
+                    rangeFixPref.setVisible(!hdrOn);
+                }
                 Preference hdrTunablePref = findPreference("pref_video_hdr_tunable_submenu");
                 if (hdrTunablePref != null) {
                     hdrTunablePref.setVisible(hdrOn);

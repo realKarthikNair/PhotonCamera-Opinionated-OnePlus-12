@@ -992,6 +992,16 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
         }
     }
 
+    /** The setting only applies to 60 fps SDR video from the back cameras. */
+    private boolean isVideoRangeFixNeeded() {
+        return isVideoMode() && PreferenceKeys.isVideoSdr60RangeFix() && !PreferenceKeys.isVideoHdr()
+                && PhotonCamera.getSettings().getActiveFpsMode() == 3 && !isActiveCameraFrontFacing();
+    }
+
+    private void updateVideoRangeFix() {
+        if (mTextureView != null) mTextureView.setBt709Fix(isVideoRangeFixNeeded());
+    }
+
     private void updateRawViewfinderMode() {
         if (mTextureView == null) return;
         // Refresh VF mirroring on every session (re)creation so toggling
@@ -1008,6 +1018,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
         boolean quadFix = quad && !rawActive && !isVideoMode()
                 && PhotonCamera.getSettings().selectedMode != CameraMode.RAWVIDEO;
         mTextureView.setQuadColorFix(quadFix, quad ? quadColorFixMatrix(eff) : null);
+        updateVideoRangeFix();
         int[] phaseBin = rawActive ? resolveRawVfPhaseBin(eff) : null;
         // This reset pushes default gains; invalidate the feed's config key
         // so the next feed re-pushes WB/CCM/black instead of trusting the
@@ -2030,6 +2041,8 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
     private boolean recorderStarted;
     /** True when the current MediaRecorder setup requested 10-bit HDR (Main10). */
     private boolean mVideoHdrActive = false;
+    // decided when recording starts, the camera may have changed when it stops
+    private boolean mVideoRangeFix = false;
     /** Configured video+audio bitrates and frame rate of the current recording setup. */
     private int mVideoBitrateBps = 0;
     private int mAudioBitrateBps = 0;
@@ -6856,6 +6869,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
             PhotonCamera.getSettings().fpsMode = fps;
         }
         mPreviewRequestBuilder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, getPreviewFpsRange());
+        updateVideoRangeFix();
         rebuildPreviewBuilder();
     }
 
@@ -7576,6 +7590,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
             }
         }
         mVideoHdrActive = wantHdr;
+        mVideoRangeFix = isVideoRangeFixNeeded();
         mMediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
         int audioChannels = 2;
         try {
@@ -7733,6 +7748,9 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
             } catch (Exception e) {
                 Log.w(TAG, "video color range patch failed", e);
             }
+        } else if (mVideoRangeFix) {
+            Log.d(TAG, "SDR 60fps color fix: " + com.particlesdevs.photoncamera.processing.encoder
+                    .Mp4ColorRange.applySdrBt709Limited(output));
         }
         cameraEventsListener.onRequestTriggerMediaScanner(Uri.fromFile(output));
     }
