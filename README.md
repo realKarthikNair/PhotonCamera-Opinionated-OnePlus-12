@@ -1,6 +1,6 @@
 # PhotonCamera
 
-> **Opinionated fork for the OnePlus 12.** Based on [John Galt's fork](https://github.com/RealJohnGalt/PhotonCamera) of [Eszdman's PhotonCamera](https://github.com/eszdman/PhotonCamera). Builds are in [Releases](https://github.com/realKarthikNair/PhotonCamera-Opinionated-OnePlus-12/releases). The store links below are for the original app.
+> **Opinionated fork for OnePlus 12 on the YAAP ROM.** It's only tested on YAAP 17. Based on [John Galt's fork](https://github.com/RealJohnGalt/PhotonCamera) of [Eszdman's PhotonCamera](https://github.com/eszdman/PhotonCamera). Builds are in [Releases](https://github.com/realKarthikNair/PhotonCamera-Opinionated-OnePlus-12/releases). The store links below are for the original app.
 
 Android Camera that uses Enhanced Image Processing
 
