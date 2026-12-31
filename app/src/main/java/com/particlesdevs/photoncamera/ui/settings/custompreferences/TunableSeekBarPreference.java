@@ -265,7 +265,9 @@ public class TunableSeekBarPreference extends Preference {
         }
         
         // User is actively changing the value
-        boolean matchesDefault = Math.abs(value - mDefaultValue) < 0.0001f;
+        // With a default of this fork, the built-in value is a choice like any other and gets saved.
+        boolean matchesDefault = Math.abs(value - mDefaultValue) < 0.0001f
+                && DefaultSettings.get(getContext(), getKey()) == null;
         SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
         
         if (matchesDefault) {

@@ -267,6 +267,11 @@ public class PreferenceKeys {
                 || key.startsWith("pref_video_sdr_session_type_"));
     }
 
+    /** Whether each lens has its own copy of this setting. */
+    static boolean isSavedPerLens(String key) {
+        return !COMMON_KEYS.contains(key) && !isLensScopedKey(key);
+    }
+
     /** Replace non-finite numeric pref values (e.g. poisoned vf_tone_*
      *  floats) with 0 before JSON serialization: Gson throws on NaN,
      *  which previously crashed every CaptureController construction. */

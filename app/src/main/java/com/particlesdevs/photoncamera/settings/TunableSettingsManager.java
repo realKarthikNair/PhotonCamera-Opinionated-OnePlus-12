@@ -150,7 +150,8 @@ public class TunableSettingsManager {
                     tunableSettings.put(setting.backupKey, value);
             } else if (value instanceof Number) {
                 float current = ((Number) value).floatValue();
-                if (Math.abs(current - (float) setting.defaultValue) > 0.0001f)
+                if (Math.abs(current - (float) setting.defaultValue) > 0.0001f
+                        || DefaultSettings.get(context, setting.key) != null)
                     tunableSettings.put(setting.backupKey, current);
             }
         }

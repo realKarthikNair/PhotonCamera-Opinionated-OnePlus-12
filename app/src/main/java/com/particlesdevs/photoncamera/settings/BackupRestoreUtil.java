@@ -184,21 +184,29 @@ public class BackupRestoreUtil {
         }
     }
     
-    /** Every update replaces all settings with this fork's own, like a fresh install or a full reset. */
+    /** An update resets the settings whose default it changes. Without earlier defaults, all settings are replaced. */
     public static void applyDefaultSettings(SettingsManager settingsManager, int build) {
         String scope = PreferenceKeys.Key.DEVICES_PREFERENCE_FILE_NAME.mValue;
         String current = String.valueOf(build);
-        if (current.equals(settingsManager.getString(scope, "settings_build", ""))) return;
         Context context = settingsManager.getContext();
+        // Nothing is saved on a fresh install, or when MigrationManager cleared everything.
+        boolean empty = PreferenceManager.getDefaultSharedPreferences(context).getAll().isEmpty();
+        if (!empty && current.equals(settingsManager.getString(scope, "settings_build", ""))) return;
         try {
-            JsonObject root = DefaultSettings.read(context);
+            JsonObject now = DefaultSettings.read(context);
+            String applied = now.toString();
+            JsonObject before = empty ? null
+                    : DefaultSettings.parse(settingsManager.getString(scope, "settings_defaults", ""));
             TunableSettingsManager.ensureTunableClassesRegistered();
-            applyRestoredJson(context, root);
+            if (before == null) applyRestoredJson(context, now);
+            else DefaultSettings.applyChanges(context, before, now);
             MigrationManager.readAgain = true;
             // On disk before the marker, or an interrupted first start could keep the old settings.
             PreferenceManager.getDefaultSharedPreferences(context).edit().commit();
             context.getSharedPreferences(context.getPackageName() + context.getString(R.string._per_lens),
                     Context.MODE_PRIVATE).edit().commit();
+            // The defaults first, the next update must never compare with older ones.
+            settingsManager.set(scope, "settings_defaults", applied);
             settingsManager.set(scope, "settings_build", current);
         } catch (Exception | LinkageError e) {
             Log.e("BackupRestoreUtil", "Default settings error: " + Log.getStackTraceString(e));

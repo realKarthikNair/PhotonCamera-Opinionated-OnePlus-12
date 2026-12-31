@@ -98,7 +98,8 @@ public class TunableListPreference extends ListPreference {
 
         // User is actively changing the value
         SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
-        if (TextUtils.equals(value, mDefaultValue)) {
+        // With a default of this fork, the built-in value is a choice like any other and gets saved.
+        if (TextUtils.equals(value, mDefaultValue) && DefaultSettings.get(getContext(), getKey()) == null) {
             // User explicitly set it to match current default - remove persistence
             // This makes it white (not customized)
             if (prefs != null && prefs.contains(getKey())) {
