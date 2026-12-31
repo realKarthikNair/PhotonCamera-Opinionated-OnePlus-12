@@ -13,6 +13,15 @@ uniform float uCos;
 uniform float uSin;
 uniform bool mirror;
 out vec4 Output;
+// 1 when the camera labelled BT.709 limited-range frames as BT.601 full range.
+uniform float uBt709Limited;
+vec3 decodeBt709(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    float cb = (c.b - y) / 1.772 * (255.0 / 224.0);
+    float cr = (c.r - y) / 1.402 * (255.0 / 224.0);
+    y = (y - 16.0 / 255.0) * (255.0 / 219.0);
+    return clamp(vec3(y + 1.5748 * cr, y - 0.1873 * cb - 0.4681 * cr, y + 1.8556 * cb), 0.0, 1.0);
+}
 void main() {
     vec2 scale = uViewSize / uFboSize;
     vec3 sum = vec3(0.0);
@@ -30,5 +39,6 @@ void main() {
         sum += texture(sTexture, clamp(uv, vec2(0.0), vec2(1.0))).rgb * w;
         wsum += w;
     }
-    Output = vec4(sum / wsum, 1.0);
+    sum /= wsum;
+    Output = vec4(uBt709Limited > 0.5 ? decodeBt709(sum) : sum, 1.0);
 }

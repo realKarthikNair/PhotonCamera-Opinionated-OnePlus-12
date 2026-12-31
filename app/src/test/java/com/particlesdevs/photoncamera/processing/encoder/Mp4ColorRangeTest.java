@@ -63,6 +63,59 @@ public class Mp4ColorRangeTest {
     }
 
     @Test
+    public void sdrRelabelledAsBt709Limited() throws Exception {
+        assertSdrRelabelled("hvc1", IsoBmff.buildBox("hvcC", buildHvcC(hex(HEVC_SPS_FULL))),
+                IsoBmff.buildBox("hvcC", buildHvcC(hex(HEVC_SPS_BT709))));
+        assertSdrRelabelled("avc1", IsoBmff.buildBox("avcC", buildAvcC(hex(AVC_SPS_FULL))),
+                IsoBmff.buildBox("avcC", buildAvcC(hex(AVC_SPS_BT709))));
+    }
+
+    @Test
+    public void sdrFixLeavesLimitedAndHdrFilesAlone() throws Exception {
+        byte[] limited = buildMp4("hvc1", Arrays.asList(
+                IsoBmff.buildBox("hvcC", buildHvcC(hex(HEVC_SPS_BT709)))));
+        for (byte[] original : Arrays.asList(limited, buildMp4(true, false, true))) {
+            File file = writeTemp(original);
+            try {
+                assertFalse(Mp4ColorRange.applySdrBt709Limited(file).modified);
+                assertArrayEquals(original, Files.readAllBytes(file.toPath()));
+            } finally {
+                file.delete();
+            }
+        }
+    }
+
+    // SPS of 60 fps HEVC and 30 fps AVC recordings from a OnePlus 12
+    private static final String HEVC_SPS_FULL = "420103216000000300b000000300000300960000a001402005a1"
+            + "65b56b726455525e552ea6e0a0c0a05da14250";
+    private static final String HEVC_SPS_BT709 = "420103216000000300b000000300000300960000a001402005a1"
+            + "65b56b726455525e552ea6a02020205da14250";
+    private static final String AVC_SPS_FULL = "67640033acb401e0021f4dc1418141b4284d40";
+    private static final String AVC_SPS_BT709 = "67640033acb401e0021f4d40404041b4284d40";
+
+    private static void assertSdrRelabelled(String entry, byte[] before, byte[] after) throws Exception {
+        byte[] oldColr = IsoBmff.buildBox("colr", colrPayload(5, 1, 6, 0x00));
+        byte[] newColr = IsoBmff.buildBox("colr", colrPayload(1, 1, 1, 0x00));
+        File file = writeTemp(buildMp4(entry, Arrays.asList(before, oldColr)));
+        try {
+            assertTrue(Mp4ColorRange.applySdrBt709Limited(file).vuiPatched);
+            assertArrayEquals(buildMp4(entry, Arrays.asList(after, newColr)),
+                    Files.readAllBytes(file.toPath()));
+        } finally {
+            file.delete();
+        }
+    }
+
+    private static byte[] buildAvcC(byte[] sps) {
+        return concat(new byte[]{1, sps[1], sps[2], sps[3], (byte) 0xFF, (byte) 0xE1, 0, (byte) sps.length},
+                sps, new byte[]{1, 0, 1, 0x68});
+    }
+
+    private static byte[] hex(String text) {
+        return new java.math.BigInteger(text, 16).toByteArray();
+    }
+
+    @Test
     public void malformedFileUntouched() throws Exception {
         byte[] junk = "this is not an mp4 file".getBytes("US-ASCII");
         File file = writeTemp(junk);
@@ -170,8 +223,12 @@ public class Mp4ColorRangeTest {
         if (withColr) {
             children.add(IsoBmff.buildBox("colr", colrPayload(1, 1, 1, 0x00)));
         }
+        return buildMp4("hvc1", children);
+    }
+
+    private static byte[] buildMp4(String entryType, List<byte[]> children) {
         byte[] entryPayload = concat(new byte[78], concatAll(children));
-        byte[] entry = IsoBmff.buildBox("hvc1", entryPayload);
+        byte[] entry = IsoBmff.buildBox(entryType, entryPayload);
         byte[] stsd = IsoBmff.buildBox("stsd", concat(new byte[4], u32(1), entry));
         byte[] stbl = IsoBmff.buildBox("stbl", stsd);
         byte[] minf = IsoBmff.buildBox("minf", stbl);
