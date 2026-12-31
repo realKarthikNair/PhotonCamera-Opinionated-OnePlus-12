@@ -994,12 +994,16 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
 
     /** The setting only applies to 60 fps SDR video from the back cameras. */
     private boolean isVideoRangeFixNeeded() {
-        return isVideoMode() && PreferenceKeys.isVideoSdr60RangeFix() && !PreferenceKeys.isVideoHdr()
+        return isVideoMode() && PreferenceKeys.isVideoSdr60RangeFix()
                 && PhotonCamera.getSettings().getActiveFpsMode() == 3 && !isActiveCameraFrontFacing();
     }
 
+    /** Posted to main so it lands after the last frame of the old session. The idle preview is always SDR. */
     private void updateVideoRangeFix() {
-        if (mTextureView != null) mTextureView.setBt709Fix(isVideoRangeFixNeeded());
+        boolean fix = mIsRecordingVideo ? mVideoRangeFix : isVideoRangeFixNeeded();
+        runOnMain(() -> {
+            if (mTextureView != null) mTextureView.setBt709Fix(fix);
+        });
     }
 
     private void updateRawViewfinderMode() {
@@ -1018,7 +1022,6 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
         boolean quadFix = quad && !rawActive && !isVideoMode()
                 && PhotonCamera.getSettings().selectedMode != CameraMode.RAWVIDEO;
         mTextureView.setQuadColorFix(quadFix, quad ? quadColorFixMatrix(eff) : null);
-        updateVideoRangeFix();
         int[] phaseBin = rawActive ? resolveRawVfPhaseBin(eff) : null;
         // This reset pushes default gains; invalidate the feed's config key
         // so the next feed re-pushes WB/CCM/black instead of trusting the
@@ -2043,6 +2046,8 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
     private boolean mVideoHdrActive = false;
     // decided when recording starts, the camera may have changed when it stops
     private boolean mVideoRangeFix = false;
+    /** New frame rate whose first frame switches the viewfinder color fix, null when none is awaited. */
+    private volatile Range<Integer> mAwaitedFpsRange;
     /** Configured video+audio bitrates and frame rate of the current recording setup. */
     private int mVideoBitrateBps = 0;
     private int mAudioBitrateBps = 0;
@@ -2182,6 +2187,11 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
                                        @NonNull CaptureRequest request,
                                        @NonNull TotalCaptureResult result) {
             mVideoSessionLastFrameAtNs = SystemClock.elapsedRealtimeNanos();
+            Range<Integer> awaitedFps = mAwaitedFpsRange;
+            if (awaitedFps != null && awaitedFps.equals(request.get(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE))) {
+                mAwaitedFpsRange = null;
+                updateVideoRangeFix();
+            }
             Object exposure = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
             Object iso = result.get(CaptureResult.SENSOR_SENSITIVITY);
             Object focus = result.get(CaptureResult.LENS_FOCUS_DISTANCE);
@@ -4944,6 +4954,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
                     mCaptureSession = cameraCaptureSession;
                     armRawVfWatchdog();
                     try {
+                        updateVideoRangeFix();
                         // Auto focus should be continuous for camera preview.
                         //mPreviewRequestBuilder.set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
                         // Flash is automatically enabled when necessary.
@@ -6868,8 +6879,9 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
         } else {
             PhotonCamera.getSettings().fpsMode = fps;
         }
-        mPreviewRequestBuilder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, getPreviewFpsRange());
-        updateVideoRangeFix();
+        Range<Integer> fpsRange = getPreviewFpsRange();
+        mPreviewRequestBuilder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange);
+        mAwaitedFpsRange = fpsRange;
         rebuildPreviewBuilder();
     }
 
@@ -7590,7 +7602,7 @@ public class CaptureController implements MediaRecorder.OnInfoListener {
             }
         }
         mVideoHdrActive = wantHdr;
-        mVideoRangeFix = isVideoRangeFixNeeded();
+        mVideoRangeFix = !wantHdr && isVideoRangeFixNeeded();
         mMediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
         int audioChannels = 2;
         try {

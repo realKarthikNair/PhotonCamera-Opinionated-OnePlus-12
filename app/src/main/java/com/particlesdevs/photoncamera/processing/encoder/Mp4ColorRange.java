@@ -130,8 +130,7 @@ public final class Mp4ColorRange {
             }
             byte[] patchedPayload = modifyMoov(moovPayload, state);
             if (patchedPayload == null) {
-                return new Result(false, state.vuiPatched, state.colrPatched,
-                        state.colrInserted, "no video sample entry");
+                return new Result(false, false, false, false, "nothing to change");
             }
             byte[] newMoov = IsoBmff.buildBox("moov", patchedPayload);
             writeMoov(file, moov[0], moov[1], newMoov, fileLength);
@@ -426,13 +425,14 @@ public final class Mp4ColorRange {
      * Locates {@code video_full_range_flag} in the SPS RBSP by finding its
      * unique VUI color signature:
      * {@code colour_description_present(1) + primaries + transfer + matrix}.
-     * The flag is the bit immediately before that signature.
+     * The flag is the bit immediately before that signature, and
+     * {@code video_signal_type_present_flag} (always 1 here) is four bits before the flag.
      */
     private static Integer findRangeBit(Rbsp rbsp, State state) {
         int totalBits = rbsp.data.length * 8;
         Integer match = null;
-        for (int i = 1; i + 25 <= totalBits; i++) {
-            if (bitAt(rbsp.data, i) == 1 && state.matchesColor(byteAt(rbsp.data, i + 1),
+        for (int i = 5; i + 25 <= totalBits; i++) {
+            if (bitAt(rbsp.data, i) == 1 && bitAt(rbsp.data, i - 5) == 1 && state.matchesColor(byteAt(rbsp.data, i + 1),
                     byteAt(rbsp.data, i + 9), byteAt(rbsp.data, i + 17))) {
                 if (match != null) return null; // ambiguous, leave the file alone
                 match = i;
