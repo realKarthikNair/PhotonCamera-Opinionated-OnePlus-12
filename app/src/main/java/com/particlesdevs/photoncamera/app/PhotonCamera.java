@@ -20,6 +20,7 @@ import androidx.annotation.StringRes;
 import androidx.core.content.ContextCompat;
 import androidx.core.os.HandlerCompat;
 
+import com.particlesdevs.photoncamera.BuildConfig;
 import com.particlesdevs.photoncamera.crash.CrashReports;
 import com.particlesdevs.photoncamera.api.Settings;
 import com.particlesdevs.photoncamera.capture.CaptureController;
@@ -35,6 +36,7 @@ import com.particlesdevs.photoncamera.pro.Specific;
 import com.particlesdevs.photoncamera.pro.SupportedDevice;
 import com.particlesdevs.photoncamera.processing.render.Parameters;
 import com.particlesdevs.photoncamera.processing.render.PreviewParameters;
+import com.particlesdevs.photoncamera.settings.BackupRestoreUtil;
 import com.particlesdevs.photoncamera.settings.MigrationManager;
 import com.particlesdevs.photoncamera.settings.PreferenceKeys;
 import com.particlesdevs.photoncamera.settings.SettingsManager;
@@ -340,6 +342,7 @@ public class PhotonCamera extends Application {
         mSupportedDevice = new SupportedDevice(mSettingsManager, this);
 
         MigrationManager.migrate(mSettingsManager);
+        BackupRestoreUtil.applyDefaultSettings(mSettingsManager, BuildConfig.VERSION_CODE);
 
         PreferenceKeys.initialise(mSettingsManager);
 

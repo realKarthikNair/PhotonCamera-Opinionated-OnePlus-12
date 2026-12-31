@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.TypedArray;
 import android.text.InputType;
 import android.util.AttributeSet;
+import com.particlesdevs.photoncamera.settings.DefaultSettings;
 import com.particlesdevs.photoncamera.util.Log;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -147,9 +148,10 @@ public class UniversalSeekBarPreference extends Preference {
 
     @Override
     protected Object onGetDefaultValue(TypedArray a, int index) {
-        fallback_value = a.getString(index);
+        String own = DefaultSettings.get(getContext(), getKey());
+        fallback_value = own != null ? own : a.getString(index);
         log("onGetDefaultValue : " + fallback_value);
-        return a.getString(index);
+        return fallback_value;
     }
 
     /**

@@ -459,6 +459,7 @@ public class SettingsActivity extends BaseActivity implements PreferenceFragment
                         }
                     }
                     editor.apply();
+                    com.particlesdevs.photoncamera.settings.DefaultSettings.restoreMissing(mContext, "pref_sensorconfig_");
                     if (getActivity() != null) {
                         getActivity().recreate();
                     }

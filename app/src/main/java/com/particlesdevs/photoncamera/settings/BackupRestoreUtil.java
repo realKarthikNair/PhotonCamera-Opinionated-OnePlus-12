@@ -184,6 +184,27 @@ public class BackupRestoreUtil {
         }
     }
     
+    /** Every update replaces all settings with this fork's own, like a fresh install or a full reset. */
+    public static void applyDefaultSettings(SettingsManager settingsManager, int build) {
+        String scope = PreferenceKeys.Key.DEVICES_PREFERENCE_FILE_NAME.mValue;
+        String current = String.valueOf(build);
+        if (current.equals(settingsManager.getString(scope, "settings_build", ""))) return;
+        Context context = settingsManager.getContext();
+        try {
+            JsonObject root = DefaultSettings.read(context);
+            TunableSettingsManager.ensureTunableClassesRegistered();
+            applyRestoredJson(context, root);
+            MigrationManager.readAgain = true;
+            // On disk before the marker, or an interrupted first start could keep the old settings.
+            PreferenceManager.getDefaultSharedPreferences(context).edit().commit();
+            context.getSharedPreferences(context.getPackageName() + context.getString(R.string._per_lens),
+                    Context.MODE_PRIVATE).edit().commit();
+            settingsManager.set(scope, "settings_build", current);
+        } catch (Exception | LinkageError e) {
+            Log.e("BackupRestoreUtil", "Default settings error: " + Log.getStackTraceString(e));
+        }
+    }
+
     private static void applyRestoredJson(Context context, JsonObject root) throws IOException {
         if (root.has("tunable_settings")) {
             LutBackup.restore(context, root.getAsJsonObject("tunable_settings"));
@@ -300,7 +321,7 @@ public class BackupRestoreUtil {
     /**
      * Helper method to put JSON values into SharedPreferences Editor with type safety
      */
-    private static void putJsonValueToEditor(SharedPreferences.Editor editor, String key, com.google.gson.JsonElement value) {
+    static void putJsonValueToEditor(SharedPreferences.Editor editor, String key, com.google.gson.JsonElement value) {
         if (value.isJsonPrimitive()) {
             com.google.gson.JsonPrimitive primitive = value.getAsJsonPrimitive();
             if (primitive.isBoolean()) {

@@ -468,8 +468,8 @@ public class SettingsManager {
 
     public void setInitial(String scope, PreferenceKeys.Key key, String value) {
         if (!isSet(scope, key)) {
-            SharedPreferences preferences = getPreferencesFromScope(scope);
-            preferences.edit().putString(key.mValue, value).apply();
+            String own = scope.equals(SCOPE_GLOBAL) ? DefaultSettings.get(mContext, key.mValue) : null;
+            set(scope, key, own != null ? own : value);
         }
     }
 
@@ -493,9 +493,7 @@ public class SettingsManager {
     }
 
     public void setInitial(String scope, PreferenceKeys.Key key, int value) {
-        if (!isSet(scope, key)) {
-            set(scope, key, convert(value));
-        }
+        setInitial(scope, key, convert(value));
     }
 
     /**
@@ -521,9 +519,7 @@ public class SettingsManager {
     }
 
     public void setInitial(String scope, PreferenceKeys.Key key, boolean value) {
-        if (!isSet(scope, key)) {
-            set(scope, key, convert(value));
-        }
+        setInitial(scope, key, convert(value));
     }
 
     /**

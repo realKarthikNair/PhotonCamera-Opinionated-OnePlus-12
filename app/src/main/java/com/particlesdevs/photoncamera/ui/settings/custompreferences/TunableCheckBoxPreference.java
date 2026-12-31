@@ -12,6 +12,7 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.google.android.material.color.MaterialColors;
 import com.particlesdevs.photoncamera.R;
 import com.particlesdevs.photoncamera.app.PhotonCamera;
+import com.particlesdevs.photoncamera.settings.DefaultSettings;
 import com.particlesdevs.photoncamera.util.Log;
 
 /**
@@ -181,7 +182,9 @@ public class TunableCheckBoxPreference extends SwitchPreferenceCompat {
         
         // Check if there's a persisted value (user set it to non-default at some point)
         SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
-        boolean hasPersisted = prefs != null && prefs.contains(getKey());
+        String own = DefaultSettings.get(getContext(), getKey());
+        boolean hasPersisted = own != null ? currentValue != (int) Float.parseFloat(own)
+                : prefs != null && prefs.contains(getKey());
         int color = MaterialColors.getColor(getContext(), android.R.attr.textColorPrimary, 0xFFFFFF);
         // Accent = persisted (user customized), on-surface = not persisted (default)
         if (hasPersisted) {
@@ -196,7 +199,7 @@ public class TunableCheckBoxPreference extends SwitchPreferenceCompat {
     
     /**
      * Reset the preference to its default value by removing the persisted value.
-     * This allows the annotation default to be used.
+     * This allows the annotation default to be used, unless this fork has its own.
      */
     private void resetToDefault() {
         // Temporarily disable user interaction flag to prevent re-persistence during setChecked
@@ -204,21 +207,25 @@ public class TunableCheckBoxPreference extends SwitchPreferenceCompat {
         isUserInteraction = false;
         
         // Remove the persisted value
+        String own = DefaultSettings.get(getContext(), getKey());
+        int defaultValue = own != null ? (int) Float.parseFloat(own) : mDefaultValue;
         SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
         if (prefs != null) {
-            prefs.edit().remove(getKey()).apply();
+            SharedPreferences.Editor editor = prefs.edit().remove(getKey());
+            if (own != null) editor.putInt(getKey(), defaultValue);
+            editor.apply();
         }
         
         // Update UI to match default
-        setChecked(mDefaultValue != 0);
-        updateTitleColor(mDefaultValue);
+        setChecked(defaultValue != 0);
+        updateTitleColor(defaultValue);
         
         // Restore user interaction flag
         isUserInteraction = wasUserInteraction;
         
         // Show feedback
-        PhotonCamera.showToast("Reset to default: " + (mDefaultValue != 0 ? "enabled" : "disabled"));
-        Log.d(TAG, "Reset to default (removed persisted value): " + mDefaultValue + " for " + getKey());
+        PhotonCamera.showToast("Reset to default: " + (defaultValue != 0 ? "enabled" : "disabled"));
+        Log.d(TAG, "Reset to default: " + defaultValue + " for " + getKey());
     }
 }
 

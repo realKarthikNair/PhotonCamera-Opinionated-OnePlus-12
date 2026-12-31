@@ -22,6 +22,7 @@ import com.particlesdevs.photoncamera.util.BlurSupport;
 import com.particlesdevs.photoncamera.R;
 import com.particlesdevs.photoncamera.app.PhotonCamera;
 import com.particlesdevs.photoncamera.control.Vibration;
+import com.particlesdevs.photoncamera.settings.DefaultSettings;
 import com.particlesdevs.photoncamera.util.Log;
 
 import java.util.Locale;
@@ -186,29 +187,25 @@ public class TunableSeekBarPreference extends Preference {
                     boolean wasUserInteraction = isUserInteraction;
                     isUserInteraction = false;
 
-                    // Remove the persisted value to use annotation default
-                    SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
-                    if (prefs != null) {
-                        prefs.edit().remove(getKey()).apply();
-                    }
+                    float defaultValue = restoreDefault();
 
                     // Update UI to match default
-                    seekBarProgress = valueToProgress(mDefaultValue);
-                    String displayValue = formatValue(mDefaultValue);
+                    seekBarProgress = valueToProgress(defaultValue);
+                    String displayValue = formatValue(defaultValue);
                     if (seekBarValue != null) {
                         seekBarValue.setText(displayValue);
                     }
                     if (seekBar != null) {
                         updateSeekbar(seekBarProgress);
                     }
-                    updateValueColor(mDefaultValue);
+                    updateValueColor(defaultValue);
                     updateResetVisibility();
 
                     // Restore user interaction flag
                     isUserInteraction = wasUserInteraction;
 
-                    PhotonCamera.showToast("Reset to default: " + mDefaultValue);
-                    Log.d(TAG, "Reset to default (removed persisted value): " + mDefaultValue + " for " + getKey());
+                    PhotonCamera.showToast("Reset to default: " + defaultValue);
+                    Log.d(TAG, "Reset to default: " + defaultValue + " for " + getKey());
                 })
                 .setNegativeButton("Cancel", (d, which) -> d.cancel())
                 .create();
@@ -303,8 +300,7 @@ public class TunableSeekBarPreference extends Preference {
         if (seekBarValue == null) return;
         
         // Check if there's a persisted value (user set it to non-default at some point)
-        SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
-        boolean hasPersisted = prefs != null && prefs.contains(getKey());
+        boolean hasPersisted = isCustomized();
         int color = MaterialColors.getColor(getContext(), android.R.attr.textColorPrimary, 0xFFFFFF);
         // Accent = persisted (user customized), on-surface = not persisted (default)
         if (hasPersisted) {
@@ -327,29 +323,45 @@ public class TunableSeekBarPreference extends Preference {
         boolean wasUserInteraction = isUserInteraction;
         isUserInteraction = true;
         try {
-            SharedPreferences prefs = getPreferenceManager() != null
-                    ? getPreferenceManager().getSharedPreferences() : null;
-            if (prefs != null) {
-                prefs.edit().remove(getKey()).apply();
-            }
-            seekBarProgress = valueToProgress(mDefaultValue);
-            String displayValue = formatValue(mDefaultValue);
+            float defaultValue = restoreDefault();
+            seekBarProgress = valueToProgress(defaultValue);
+            String displayValue = formatValue(defaultValue);
             updateLabel(displayValue);
             updateSeekbar(seekBarProgress);
-            updateValueColor(mDefaultValue);
+            updateValueColor(defaultValue);
             updateResetVisibility();
         } finally {
             isUserInteraction = wasUserInteraction;
         }
     }
 
+    /** Saves this fork's default, or removes the value so that the built-in one is used. */
+    private float restoreDefault() {
+        String own = DefaultSettings.get(getContext(), getKey());
+        float value = own != null ? Float.parseFloat(own) : mDefaultValue;
+        SharedPreferences prefs = getPreferenceManager() != null
+                ? getPreferenceManager().getSharedPreferences() : null;
+        if (prefs != null) {
+            SharedPreferences.Editor editor = prefs.edit().remove(getKey());
+            if (own != null && isFloat) editor.putFloat(getKey(), value);
+            else if (own != null) editor.putInt(getKey(), (int) value);
+            editor.apply();
+        }
+        return value;
+    }
+
+    private boolean isCustomized() {
+        String own = DefaultSettings.get(getContext(), getKey());
+        if (own != null) return Math.abs(getSafePersistedValue() - Float.parseFloat(own)) >= 0.0001f;
+        SharedPreferences prefs = getPreferenceManager() != null
+                ? getPreferenceManager().getSharedPreferences() : null;
+        return prefs != null && prefs.contains(getKey());
+    }
+
     /** Shows the reset button only when a non-default value is persisted. */
     private void updateResetVisibility() {
         if (seekBarReset == null) return;
-        SharedPreferences prefs = getPreferenceManager() != null
-                ? getPreferenceManager().getSharedPreferences() : null;
-        boolean isDefault = prefs == null || !prefs.contains(getKey());
-        seekBarReset.setVisibility(isDefault ? View.GONE : View.VISIBLE);
+        seekBarReset.setVisibility(isCustomized() ? View.VISIBLE : View.GONE);
     }
 
     private int progressMax() {

@@ -113,6 +113,7 @@ public class TunableSettingsManager {
     /**
      * Reset all tunable preferences to their default values by removing persisted values.
      * This allows annotation defaults to always be used for non-customized values.
+     * This fork's own defaults are saved again.
      */
     public static void resetAllToDefaults(Context context) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
@@ -122,6 +123,7 @@ public class TunableSettingsManager {
             editor.remove(setting.key);
         }
         editor.apply();
+        importTunableSettings(context, DefaultSettings.tunables(context));
     }
 
     /**
