@@ -23,6 +23,9 @@ import static com.particlesdevs.photoncamera.settings.PreferenceKeys.Key.ALL_DEV
 public class SupportedDevice {
     public static final String THIS_DEVICE = Build.BRAND.toLowerCase() + ":" + Build.DEVICE.toLowerCase();
     private static final String TAG = "SupportedDevice";
+    /** Fetched configurations come from this fork, updates from other repos are picked by hand. */
+    static final String CONFIG_URL =
+            "https://raw.githubusercontent.com/realKarthikNair/PhotonCamera-Opinionated-OnePlus-12/HEAD/app/src/main/assets/specific/";
     private final SettingsManager mSettingsManager;
     private final Context mContext;
     private Set<String> mSupportedDevicesSet = new LinkedHashSet<>();
@@ -113,7 +116,7 @@ public class SupportedDevice {
     }
 
     private void loadSupportedDevicesList() throws IOException {
-        BufferedReader in = HttpLoader.readURL("https://raw.githubusercontent.com/eszdman/PhotonCamera/dev/app/src/main/assets/specific/SupportedList.txt",250);
+        BufferedReader in = HttpLoader.readURL(CONFIG_URL + "SupportedList.txt",250);
         String str;
         while ((str = in.readLine()) != null) {
             mSupportedDevicesSet.add(str);
